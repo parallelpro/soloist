@@ -1,0 +1,30 @@
+[project]
+name = "soloist"
+version = "0.1.0"
+description = "Asteroseismology of solar-like oscillators: background, p-mode pattern, mode identification, peakbagging and rotation"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "pyarrow",
+    "matplotlib",
+    "jax",
+    "optax",
+]
+
+[project.optional-dependencies]
+lc = ["astropy", "requests"]          # soloist.lightcurves, soloist.spectrum
+
+[project.urls]
+Repository = "https://github.com/parallelpro/soloist"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/soloist"]
