@@ -1,0 +1,280 @@
+# All settings of soloist. An inlist needs only the values that differ from soloist/defaults.toml.
+# include = ["common.toml"]  # optional, before the first section
+
+[project]
+# Label recorded with the run.
+name = "soloist"
+# CSV with star, optional numax_start and dnu_start in μHz, teff in K.
+targets = "targets.csv"
+# Root for products, logs and checkpoints.
+output_dir = "results"
+# Existing <star>.psd.parquet folder when lightcurves is off. Empty uses output_dir/lightcurves.
+spectra_dir = ""
+# Processes per fit or download threads. Spectra are computed one at a time.
+workers = 1
+# Maximum stars per batch. Checkpoints are per star.
+batch_size = 256
+
+[pipeline]
+# Prepare power spectra from MAST or local light curves.
+lightcurves = true
+# Fit the background and envelope.
+background = true
+# Measure Δν, ε, amplitude and visibilities from the collapsed echelle.
+collapse = true
+# Tell red-giant branch from clump by the shape of the collapsed echelle.
+evolution = true
+# Search the starting patterns of the mode fit.
+explore = true
+# Fit the modes.
+peakbag = true
+
+[lightcurves]
+# Infer from KIC/TIC or supply a mission for bare IDs.
+# Choices: auto, kepler, tess
+mission = "auto"
+# Kepler long or short. TESS auto (120 s), fast (20 s), or fast-binned: the 20 s data averaged to 120 s in the sectors that have them, the 120 s data in the others.
+# Choices: auto, long, short, fast, fast-binned
+cadence = "auto"
+# Local <star>.lc.parquet files instead of MAST, time in days and flux in ppm.
+input_dir = ""
+# TESS products in descending priority, comma separated.
+authors = "SPOC,TESS-SPOC,QLP"
+# MAST flux column. Empty uses the product default.
+flux = ""
+# MAST quality mask, default, any, none or a quoted integer.
+quality = "default"
+# Only read cached MAST data.
+offline = false
+# Accept incomplete light curves and record their coverage.
+allow_partial = false
+# Check MAST for new observations on a fresh run.
+refresh = false
+# Common cadence in seconds. Zero keeps the input sampling.
+rebin_seconds = 0.0
+# Gaussian high-pass σ in days. Zero disables filtering.
+highpass_days = 0.0
+# Outlier threshold in robust standard deviations. Zero disables clipping.
+sigma_clip = 0.0
+# Compute a spectral window for each background fit.
+window = false
+# Keep the processed light curves beside the spectra.
+save_lightcurves = true
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+[background]
+# One preset per run. Dwarf frees knees and exponent and sets its own priors.
+# Choices: giant, dwarf
+preset = "giant"
+# Starting νmax: the column numax_start of the target table, or locate it by the regular spacing of the modes (dwarfs and subgiants above 120 μHz). Locating also gives dnu_start. Where the spacing is weak the table is used.
+# Choices: targets, locate
+numax_start = "targets"
+# Lower frequency bound in μHz.
+fmin = 0.1
+# Additional lower bound as a fraction of the starting νmax.
+fmin_frac = 0.0
+# Maximum fractional bin width. Zero disables binning.
+bin_frac = 0.002
+# Prior width in ln νmax. Zero disables it.
+numax_prior = 0.0
+# Fractional hard bound. -1 selects the preset (dwarf 0.1, giant unbounded), 0 disables.
+numax_range = -1.0
+# Prior width in ln of envelope σ over νmax. Zero disables it.
+sig_prior = 0.0
+# Giant prior width in ln knee frequency for free knees.
+b_prior = 0.1
+# Fit the giant Harvey knees.
+free_knees = false
+# Fixed knee coefficients k1, e1, k2, e2.
+knees = [0.317, 0.97, 0.948, 0.992]
+# Fit a shared giant Harvey exponent.
+free_c = false
+# Giant exponent when free_c is false.
+fix_c = 4.0
+# Include reflected power above the Nyquist frequency.
+alias = false
+# External spectral window parquet keyed by star. Empty uses no external file.
+window_file = ""
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+[collapse]
+# Acoustic ridge priors.
+# Choices: auto, giant, dwarf
+preset = "auto"
+# Half-window in radial orders.
+n_dnu = 4.0
+# Fractional search width around dnu_start of the target table, unless given there as dnu_range.
+dnu_range = 0.05
+# Giant ε prior width.
+eps_sigma = 0.1
+# Include dipole power in the acoustic fit.
+use_l1 = true
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+[evolution]
+# Trained weights. auto: tess for TIC names, else kepler.
+# Choices: auto, kepler, tess
+model = "auto"
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+# Types of the modes of every degree. One for all stars, as in l1 = "mixed", several, as in l3 = ["off", "acoustic"], or either by the large separation in μHz. Degrees and types combine freely: every combination of the listed types is fitted and the score decides (margin_* in [peakbag]). acoustic: one mode per order, split by rotation. mixed: acoustic and gravity modes coupled, several per order. blended: one peak per order with a width of its own and no splitting, for mixed modes too close to be told apart. off: not in the model.
+[modes]
+# Radial modes.
+# Choices: acoustic, off
+l0 = "acoustic"
+# Dipoles.
+# Choices: acoustic, blended, mixed, off
+l1 = [
+  { dnu = [90, 300], type = "acoustic" },
+  { dnu = [25, 90], type = ["acoustic", "mixed"] },
+  { dnu = [3, 25], type = ["blended", "mixed"] },
+  { dnu = [0, 3], type = "blended" },
+]
+# Quadrupoles. Mixed ones need mixed dipoles: beside others they take the other types listed, or single peaks.
+# Choices: acoustic, blended, mixed, off
+l2 = [
+  { dnu = [40, 300], type = "acoustic" },
+  { dnu = [20, 40], type = ["acoustic", "mixed"] },
+  { dnu = [0, 20], type = "blended" },
+]
+# Octupoles.
+# Choices: acoustic, blended, off
+l3 = "off"
+
+[explore]
+# Fill the lines at the 7th and higher harmonics of the long-cadence sampling rate in Kepler short-cadence spectra (3965, 4531, 5098 μHz ...).
+mask_lines = false
+# Starts per kind (regular or displaced gravity modes) for stars with few gravity modes.
+retain = 3
+# Largest rotational splitting of the core (split_g) searched on the red-giant branch, in μHz.
+max_split_branch = 1.0
+# The same in the clump. Raise it for fast rotators, at the price of more false combs.
+max_split_clump = 0.1
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+[peakbag]
+# Evidence (ln K) from which a mode can count as detected. The next three say when it does.
+lnk_threshold = 3.0
+# Evidence of a detected mode next to another candidate of its ridge.
+lnk_ridge = 3.0
+# Evidence of a detected mode without such a neighbour.
+lnk_isolated = 5.0
+# Evidence of a detected mode that lies off its ridge.
+lnk_off_ridge = 12.0
+# Score by which mixed dipoles must beat acoustic ones in subgiants (Δν > 25 μHz).
+margin_subgiant = 15.0
+# The same in giants.
+margin_giant = 0.0
+# The same in giants with 20 < νmax <= 35 μHz.
+margin_low_giant = 20.0
+# Score by which mixed quadrupoles must beat single ones, on top of mixed dipoles.
+margin_quadrupoles = 15.0
+# Score that a degree must add to be in the model, where off is one of its types.
+margin_presence = 5.0
+# Minimum νmax in μHz. Zero disables.
+numax_min = 0.0
+# Maximum νmax in μHz. Zero disables.
+numax_max = 0.0
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+[extensions]
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+# Shifts of dense mixed dipoles by a magnetic field in the core.
+[extensions.magnetic_splitting]
+# Test for this effect.
+enabled = false
+# Gain in score from which the effect counts as detected and enters the final fit.
+detection_gain = 5.0
+
+# Oscillation of the acoustic modes by a sharp structure in the outer layers.
+[extensions.acoustic_glitch]
+# Test for this effect.
+enabled = false
+# The helium ionization zone, the base of the convection zone (tested beside the helium glitch), or each of them.
+# Choices: helium, convection, both
+zones = "helium"
+# Range of acoustic depths searched for the helium zone, as fractions of the acoustic radius.
+helium_depths = [0.1, 0.45]
+# The same for the base of the convection zone.
+convection_depths = [0.45, 0.9]
+# Gain in score from which the effect counts as detected and enters the final fit.
+detection_gain = 5.0
+
+# Oscillation of the gravity-mode periods of dense mixed dipoles by a sharp structure in the core.
+[extensions.buoyancy_glitch]
+# Test for this effect.
+enabled = false
+# Range of positions searched, as fractions of the buoyancy radius.
+locations = [0.01, 0.5]
+# Gain in score from which the effect counts as detected and enters the final fit.
+detection_gain = 5.0
+
+# Outer layers that rotate about another axis than the core, in dense mixed dipoles.
+[extensions.core_env_misalignment]
+# Test for this effect.
+enabled = false
+# Optional table with the surface rotation of some stars: star, and prot and e_prot in days or split_p and e_split_p in μHz.
+rotation_csv = ""
+# Gain in score from which the effect counts as detected and enters the final fit.
+detection_gain = 5.0
+
+[sampling]
+# Sample the full posterior of the final fit with Hamiltonian Monte Carlo (Level 3). Minutes per star.
+enabled = false
+# Only these stars, whatever the quality of their fits. Empty takes all of min_quality.
+# Example: stars = ["KIC10963065", "KIC6448890"]
+stars = []
+# Lowest quality of the mode fit (see summary.csv) of a star to sample.
+# Choices: good, doubtful, any
+min_quality = "good"
+# Independent chains, which take turns in one process.
+chains = 4
+# Effective number of independent draws that every parameter of the star must reach.
+min_ess = 400.0
+# Time per star, after which it is flagged not_converged.
+max_minutes = 30.0
+# Keep the draws of the parameters of the star.
+save_samples = true
+# Also keep the draws of the frequency, amplitude, linewidth and splitting of every detected mode, a few MB per star.
+save_mode_samples = false
+# Parameters of the corner plot. Those that the model of a star does not have are left out. A new list only draws the figure again, if the samples were kept.
+# Choices: dnu, eps, curvature, d01, d01_slope, d01_curv, d02, d03, dpi, eps_g, q, q_slope, q2, split_g, split_p, incl, incl_p, obliquity, power, envelope_center, envelope_width, width, width_slope, broadening1, broadening2, visibility1, visibility2, visibility3, acoustic_frequency_scatter, mixed_frequency_scatter, acoustic_amplitude_scatter, mixed_amplitude_scatter, acoustic_linewidth_scatter, mixed_linewidth_scatter, quadrupole_frequency_scatter, eps_g21, mag, field_geometry, helium_amplitude, helium_phase, convection_amplitude, convection_phase, buoyancy_amplitude, buoyancy_phase
+# Example: corner = ["dnu", "split_p", "incl"]
+corner = ["dnu", "eps", "dpi", "q", "split_g", "split_p", "incl"]
+# Save the figures of this stage in <stage>_plot/.
+save_plots = true
+
+# Priors of the sampling, which do not change the fits before it. Each is "fit", the prior of the mode fit, or a distribution of the parameter itself: ["normal", mean, sd], ["lognormal", median, sd of ln] or ["uniform", low, high].
+[sampling.priors]
+# Inclination in degrees. "isotropic" for an axis of any direction, uniform in cos i.
+# Example: incl = ["normal", 60.0, 5.0]
+incl = "isotropic"
+# Rotational splitting of acoustic modes in μHz.
+# Example: split_p = ["normal", 0.7, 0.1]
+split_p = "fit"
+# Rotational splitting of dipole gravity modes in μHz.
+# Example: split_g = ["lognormal", 0.2, 0.5]
+split_g = "fit"
+# Large separation in μHz.
+# Example: dnu = ["normal", 103.3, 0.2]
+dnu = "fit"
+# Period spacing ΔΠ1 in seconds.
+# Example: dpi = ["uniform", 70.0, 90.0]
+dpi = "fit"
+# Coupling of the mixed dipoles.
+# Example: q = ["lognormal", 0.15, 0.3]
+q = "fit"
+# Small separation δν01 as a fraction of Δν.
+# Example: d01 = ["normal", 0.03, 0.01]
+d01 = "fit"
+# Small separation δν02 in μHz.
+# Example: d02 = ["normal", 5.0, 0.5]
+d02 = "fit"
