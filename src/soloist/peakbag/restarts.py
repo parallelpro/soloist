@@ -1,13 +1,13 @@
 """Finish a fit that stalled before its maximum.
 
-Workflow: full fits of the stages peakbag and extensions. refine.py and extensions/ call `settle`, which calls the optimizer
+Workflow: full fits of the stage peakbag. refine.py calls `settle`, which calls the optimizer
 (inference.py) until nothing improves.
 """
 
 import numpy as np
 
-from .inference import optimize
-from .spectrum import profiles
+from ..modes.fit.inference import optimize
+from ..modes.model.spectrum import profiles
 
 MISSED = 10.0  # log likelihood of an unexplained peak worth moving an undetected dipole to
 WEAK = 5.0  # the same for a peak tried on its own

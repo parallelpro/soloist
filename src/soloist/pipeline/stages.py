@@ -1,33 +1,22 @@
-"""Which function runs each stage, and how it is started.
+"""How a stage is started.
 
-Workflow: driver.py calls `execute` for every stage and batch of stars. Every stage is a function run(cfg, folder, targets),
-listed in RUN: the settings, the folder that knows all file names (soloist.folder), and the stars with their starting values.
+Workflow: driver.py calls `execute` for every stage and batch of stars. Every stage has a folder with its name,
+and in it stage.py with a function run(cfg, folder, targets). It gets the settings, the folder that knows all file names
+(soloist.folder), and the stars with their starting values.
 """
-from dataclasses import fields
-from importlib import import_module
-from pathlib import Path
 import pickle
 import subprocess
 import sys
+from dataclasses import fields
+from importlib import import_module
+from pathlib import Path
 
 from ..folder import Folder, Target
-
-RUN = {
-    "lightcurves": "data.lightcurves:run",
-    "background": "envelope.background:run",
-    "collapse": "envelope.collapse:run",
-    "evolution": "envelope.evolution:run",
-    "explore": "peakbag.stages:explore",
-    "peakbag": "peakbag.stages:peakbag",
-    "extensions": "peakbag.stages:extensions",
-    "sampling": "peakbag.stages:sampling",
-}
 
 
 def call(stage, cfg, folder, targets):
     """Run a stage in this process."""
-    module, name = RUN[stage].split(":")
-    getattr(import_module("soloist." + module), name)(cfg, folder, targets)
+    import_module(f"soloist.{stage}.stage").run(cfg, folder, targets)
 
 
 def call_pickled(path):

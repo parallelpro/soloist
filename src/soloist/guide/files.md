@@ -26,7 +26,7 @@ solved for the period of the gravity mode, τ/ΔΠ₁ = P/ΔΠ₁ − 1/2 − ar
 | file | content |
 |---|---|
 | `lightcurves/<star>.lc.parquet` | the processed light curve: `time` in days, `flux` in ppm, `segment` |
-| `lightcurves/<star>.psd.parquet` | `freq_uHz`, `psd`: power density in ppm²/μHz on a uniform frequency grid. Normalisation of `soloist.data.spectrum.fourier`: a sine of amplitude A has the integrated power A². |
+| `lightcurves/<star>.psd.parquet` | `freq_uHz`, `psd`: power density in ppm²/μHz on a uniform frequency grid. Normalisation of `soloist.lightcurves.spectrum.fourier`: a sine of amplitude A has the integrated power A². |
 | `background/<star>.bg.parquet` | `freq_uHz`, `snr`: the spectrum divided by the fitted background (S/B), `observed_background`: that background (ppm²/μHz) |
 | `background/background_fits.csv` | one row per star: νmax, envelope width and height, the Harvey components, white noise, errors, starting values (`numax_start`, `dnu_start`, `start_from`), `flag` |
 | `collapse/collapse_fits.csv` | Δν, ε, δν02, δν01 with errors, visibilities `V1`-`V3`, radial amplitude `A_max`, `flag`, and `quality` (in `summary.csv`: `dnu_collapse`, `eps_collapse`, `collapse_flag`, `collapse_quality`) |

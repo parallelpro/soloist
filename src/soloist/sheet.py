@@ -1,6 +1,6 @@
 """The common layout of all figures of a run.
 
-Workflow: used by the figures.py of the folders data, envelope and peakbag. Each stage draws its panels, this module
+Workflow: used by the figures.py of every stage. Each stage draws its panels, this module
 supplies the page around them.
 
 The star and the step are on top and the panels on the left. The column on the right lists every result of the step with

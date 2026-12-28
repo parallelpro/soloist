@@ -8,7 +8,6 @@ import os
 import time
 import traceback
 
-
 STALL_S = float(os.environ.get("SOLOIST_STALL_S", 1800))   # no result from any worker for this long: give up on the rest
 
 

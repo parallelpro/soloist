@@ -24,7 +24,7 @@ until an inlist [switches them on](extensions.md).
 
 The target CSV accepts `star` (KIC or TIC prefix), `KIC` or `TIC`. A bare number in `star` needs
 `lightcurves.mission`. The optional columns are the [starting values](#starting-values) `numax_start` and `dnu_start` in μHz,
-`teff` in K, and `dnu_range` as the fractional search width around `dnu_start`. Other columns are ignored.
+`teff` in K, and `dnu_scan_range` as the fraction scanned on both sides of `dnu_start`. Other columns are ignored.
 Use separate inlists for giant and dwarf backgrounds. Inspect flags before interpreting fits.
 
 A small inlist can start directly from existing spectra. This one expects
@@ -65,7 +65,17 @@ The background fit starts from a νmax, and `background.numax_start` says where 
   gives a Δν as well. If the spacing is too weak to be trusted, the star takes `numax_start` of the target table. Without a value there it is
   flagged `not_fitted` and goes no further.
 
-`collapse` scans Δν around the located value, else around `dnu_start` of the target table, else around the scaling relation Δν(νmax).
+`collapse` scans Δν around the first of these values that a star has. `[collapse.dnu_scan_range]` sets how far, as a fraction on both sides:
+
+| starting Δν | setting | default |
+|---|---|---|
+| located with νmax | `locate` | 0.04 |
+| `dnu_start` of the target table | `targets`, or the column `dnu_scan_range` for single stars | 0.05 |
+| the scaling relation 0.263 νmax^0.772 | `scaling` | 0.25 |
+
+The first two expect a measured Δν. If `dnu_start` comes from a scaling relation, leave the column out, or 5% will cut off clump stars.
+A fit that ends at the limit has the flag `dnu_edge`.
+
 The columns `numax_start`, `dnu_start` and `start_from` of `background_fits.csv` and `collapse_fits.csv` say what was used.
 
 ## Overrides and stages

@@ -14,19 +14,19 @@ For every stage and batch, `checkpoint` does this:
 
 So a run that breaks off leaves only complete results behind. Rows of other stars keep their exact digits.
 """
-from datetime import datetime, timezone
 import hashlib
-from importlib import metadata
 import json
-from pathlib import Path
 import platform
 import re
 import shlex
 import shutil
 import tempfile
 import time
+from datetime import datetime, timezone
+from importlib import metadata
+from pathlib import Path
 
-from .. import __version__
+from .. import __version__, compiled
 from ..config import render
 from ..folder import TABLE, files, required
 from .project import plan, resolve
@@ -37,8 +37,8 @@ from .summary import QUALITIES, collect, outcome, summarize
 
 
 def versions():
-    """Versions of soloist, Python and the packages it needs, with a hash of the source code."""
-    info = dict(soloist=__version__, python=platform.python_version())
+    """Versions of soloist, Python and the packages it needs, what runs the inner loops, and a hash of the source code."""
+    info = dict(soloist=__version__, python=platform.python_version(), kernels="Fortran" if compiled.library else "numpy")
     for name in ("numpy", "scipy", "pandas", "pyarrow", "astropy", "matplotlib"):
         try:
             info[name] = metadata.version(name)
@@ -46,7 +46,7 @@ def versions():
             pass
     package = Path(__file__).resolve().parents[1]
     info["source"] = digest({str(f.relative_to(package)): hashlib.sha256(f.read_bytes()).hexdigest()
-                             for f in package.rglob("*.py")})
+                             for pattern in ("*.py", "*.f90") for f in package.rglob(pattern)})
     return info
 
 

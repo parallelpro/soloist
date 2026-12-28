@@ -33,6 +33,10 @@ they repeat Level 1 and there is no such file. In 42 test spectra with up to two
 the injected effects and 15 others, mostly a buoyancy glitch beside a core field. The combined fit dropped all 15 and kept 44 of the 47.
 Trust `final_effects` rather than the single detections.
 
+**Core splittings of clump stars need `buoyancy_glitch`.** Of 92 Kepler clump stars 40 have a detected glitch. It moves the gravity modes by about as much as their small
+splittings, and a fit without it takes the shifts for rotation. In 57 simulated clump stars with glitches of 0.03–0.12 orders the splitting is within 20% of the truth in 31 without the extension and in 43 with it,
+in 30 without a glitch in 24. Use `final_split_g`, which is the regular splitting where no glitch is detected. Fits started at the true glitch reach 50 of the 57, so the search still misses some.
+
 For a folder of existing fits, switch the effects on in its inlist and `soloist resume`: only this stage runs.
 
 `core_env_misalignment` works from the spectrum alone, but slow aligned outer layers and fast tilted ones can look alike. A known

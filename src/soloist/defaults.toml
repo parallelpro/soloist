@@ -105,14 +105,21 @@ save_plots = true
 preset = "auto"
 # Half-window in radial orders.
 n_dnu = 4.0
-# Fractional search width around dnu_start of the target table, unless given there as dnu_range.
-dnu_range = 0.05
 # Giant ε prior width.
 eps_sigma = 0.1
 # Include dipole power in the acoustic fit.
 use_l1 = true
 # Save the figures of this stage in <stage>_plot/.
 save_plots = true
+
+# Range of Δν that is scanned, as a fraction on both sides of the starting value. It depends on where that value comes from (start_from in collapse_fits.csv).
+[collapse.dnu_scan_range]
+# Around 0.263 νmax^0.772, for a star without another value. Below 0.25 clump stars are cut off.
+scaling = 0.25
+# Around dnu_start of the target table. A column dnu_scan_range there sets it star by star.
+targets = 0.05
+# Around the value found with background.numax_start = "locate".
+locate = 0.04
 
 [evolution]
 # Trained weights. auto: tess for TIC names, else kepler.

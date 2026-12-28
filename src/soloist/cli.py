@@ -4,8 +4,8 @@ Workflow: the command line. It reads the arguments and calls soloist.pipeline, w
 """
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from . import __version__, config
 from .folder import STAGES

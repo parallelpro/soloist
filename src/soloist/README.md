@@ -23,6 +23,15 @@ pip install -e ".[lc]"
 
 This brings numpy, scipy, pandas, pyarrow and matplotlib, and with `[lc]` astropy and requests, which download light curves. Everything runs on the CPU.
 
+**Faster, with a Fortran compiler.** The mode fit of a giant takes 0.8 s instead of 1.3 s if its inner loops are compiled. This needs `gfortran`, for
+example that of the [MESA SDK](https://user.astro.wisc.edu/~townsend/static.php?ref=mesasdk), which is found through `$MESASDK_ROOT`:
+
+```bash
+SOLOIST_FORTRAN=1 pip install -e ".[lc]"
+```
+
+The results are the same up to round-off. `run_info.json` says under `versions` which `kernels` a run used, `Fortran` or `numpy`.
+
 ## A first star
 
 In an empty folder:
@@ -49,8 +58,8 @@ Look at `results/peakbag_plot/KIC8142438.echelle.png` first: the modes of the fi
 | column | meaning |
 |---|---|
 | `quality`, `quality_reason` | `good`, `doubtful` or `bad`, and why. **Read these first**: a `bad` star may have a wrong Δν and wrong degrees |
-| `numax`, `dnu`, `eps` | νmax and Δν in μHz, ε |
-| `state` | `RGB`, `RC` (clump) or `uncertain` |
+| `numax`, `dnu`, `eps` | νmax in μHz, and at νmax [Δν and ε](guide/mode-fit.md#δν-and-ε) of the radial modes |
+| `state` | `RGB`, `RC` (clump) or `uncertain`. The core splitting of an `RC` star needs an [extension](guide/extensions.md) |
 | `dpi`, `q` | ΔΠ₁ in s and the coupling of the mixed modes. `dpi` is empty where it is not measured |
 | `split_g`, `split_p`, `incl` | rotational splittings of gravity and acoustic modes in μHz ([conventions](#conventions)), inclination in degrees |
 | `n_detected` | number of detected modes |
@@ -106,8 +115,7 @@ What people change next:
 The fits take plain arrays, so any spectrum can be passed to them:
 
 ```python
-from soloist import simulate
-from soloist.peakbag import fit_star
+from soloist import fit_star, simulate
 
 nu, snr, modes, _ = simulate.giant(seed=1, rot=0.3, incl=60.0)   # S/B spectrum of a red giant with known modes
 star = fit_star((nu, snr), numax=93.65).best.row
@@ -116,13 +124,13 @@ print(star["dpi"], star["q"], star["split_g"], star["incl"])     # 80.0 s, 0.14,
 
 | function | input | returns |
 |---|---|---|
-| `data.lightcurves.lightcurve(target)` | `"KIC 10972873"`, `"TIC261136679"` | DataFrame `time`, `flux` (ppm), `flux_err`, `segment` |
-| `data.spectrum.power_spectrum(lc)` | that DataFrame | ν (μHz), power density (ppm²/μHz) |
-| `envelope.locate.locate(nu, psd)` | power spectrum | dict with `numax`, `dnu`, `snr`, `flag` |
-| `envelope.background.fit_background(nu, psd, nyquist, numax_start)` | power spectrum | `Fit`: `theta` (as logarithms; `granulation.physical`), `error`, `nll`, `parts(nu)` |
-| `envelope.collapse.fit_ridges(nu, snr, numax, dnu)` | S/B spectrum | `Ridges`: `row` with Δν, ε, δν02, δν01, visibilities, flags |
-| `envelope.evolution.classifier("kepler").classify(evolution.profile(nu, snr, numax, dnu), dnu)` | S/B spectrum | state, P(clump), mean and spread of the networks |
-| `peakbag.fit_star((nu, snr), numax=, extensions=())` | S/B spectrum | `FitResult`: `modes`, `best.row`, `model_comparison`, `extensions` |
+| `lightcurves.lightcurve(target)` | `"KIC 10972873"`, `"TIC261136679"` | DataFrame `time`, `flux` (ppm), `flux_err`, `segment` |
+| `lightcurves.spectrum.power_spectrum(lc)` | that DataFrame | ν (μHz), power density (ppm²/μHz) |
+| `background.locate.locate(nu, psd)` | power spectrum | dict with `numax`, `dnu`, `snr`, `flag` |
+| `background.fit.fit_background(nu, psd, nyquist, numax_start)` | power spectrum | `Fit`: `theta` (as logarithms; `granulation.physical`), `error`, `nll`, `parts(nu)` |
+| `collapse.ridges.fit_ridges(nu, snr, numax, dnu)` | S/B spectrum | `Ridges`: `row` with Δν, ε, δν02, δν01, visibilities, flags |
+| `evolution.classifier.classifier("kepler").classify(classifier.profile(nu, snr, numax, dnu), dnu)` | S/B spectrum | state, P(clump), mean and spread of the networks |
+| `fit_star((nu, snr), numax=, extensions=())` | S/B spectrum | `FitResult`: `modes`, `best.row`, `model_comparison`, `extensions` |
 | `simulate.giant`, `simulate.subgiant` | parameters | S/B spectra with known modes |
 
 A whole run is `soloist.pipeline.run("inlist.toml")`. There is no stable API yet: read the docstring of a function before relying on its arguments.
@@ -141,16 +149,18 @@ A whole run is `soloist.pipeline.run("inlist.toml")`. There is no stable API yet
 
 ## The stages of a run
 
-| stage | module | does | writes |
-|---|---|---|---|
-| `lightcurves` | `soloist.data.lightcurves` | light curves from MAST (Kepler, TESS) and their power spectra | `lightcurves/` |
-| `background` | `soloist.envelope.background` | granulation background, νmax, envelope width; the spectrum divided by the background (S/B). Starts from a given νmax, or finds it from the spacing of the modes | `background/` |
-| `collapse` | `soloist.envelope.collapse` | global parameters from the collapsed echelle: Δν, ε, δν₀₂, δν₀₁, radial amplitude, visibilities | `collapse/` |
-| `evolution` | `soloist.envelope.evolution` | red-giant branch or clump, from the shape of the same collapsed echelle | `evolution/` |
-| `explore` | `soloist.peakbag` | Level 0: the radial ridge, starting patterns for the mixed modes, short fits that sort them | `explore/` |
-| `peakbag` | `soloist.peakbag` | Level 1: full hierarchical fits of the remaining models, the choice between them, every mode with a detection test, rotation | `peakbag/` |
-| `extensions` | `soloist.peakbag.extensions` | Level 2, runs if one of its effects is switched on: magnetic shifts, glitches and misaligned rotation, tested on the finished fit, then fitted together | `extensions/` |
-| `sampling` | `soloist.peakbag.sampling` | Level 3, off by default: the full posterior of the final fit by Hamiltonian Monte Carlo, with priors of your choice and a corner plot. Minutes per star | `sampling/` |
+A stage has one name everywhere: in the inlist, for its output folder, and for its folder in the source code.
+
+| stage | does |
+|---|---|
+| `lightcurves` | light curves from MAST (Kepler, TESS) and their power spectra |
+| `background` | granulation background, νmax, envelope width; the spectrum divided by the background (S/B). Starts from a given νmax, or finds it from the spacing of the modes |
+| `collapse` | global parameters from the collapsed echelle: Δν, ε, δν₀₂, δν₀₁, radial amplitude, visibilities |
+| `evolution` | red-giant branch or clump, from the shape of the same collapsed echelle |
+| `explore` | Level 0: the radial ridge, starting patterns for the mixed modes, short fits that sort them |
+| `peakbag` | Level 1: full hierarchical fits of the remaining models, the choice between them, every mode with a detection test, rotation |
+| `extensions` | Level 2, runs if one of its effects is switched on: magnetic shifts, glitches and misaligned rotation, tested on the finished fit, then fitted together |
+| `sampling` | Level 3, off by default: the full posterior of the final fit by Hamiltonian Monte Carlo, with priors of your choice and a corner plot. Minutes per star |
 
 All modes of a star follow shared laws (ridge, small separations, coupling, rotation, powers, linewidths), and each
 keeps its own frequency, power and width around them.
@@ -160,7 +170,7 @@ keeps its own frequency, power and width around them.
 - Frequencies in μHz, periods in s, power density in ppm²/μHz, splittings in μHz, inclinations in degrees.
 - `eps_g`: pure g modes at periods ΔΠ1 (n_g + ε_g). This is the ε_g of Mosser et al. plus 1/2.
 - `d01` in the tables of the mode fit: offset of the l=1 p modes from the midpoint between radial modes, in units of Δν,
-  positive towards higher frequency. `soloist.envelope.collapse` gives δν01 in μHz with the opposite sign.
+  positive towards higher frequency. `collapse` gives δν01 in μHz with the opposite sign.
 - `split_g`: the splitting of a pure l=1 gravity mode, half the rotation rate of the core (Ω_core / 4π). `split_p`: the
   splitting of a pure acoustic mode, the rate of the outer layers (Ω / 2π). An l=1 multiplet of mixing fraction ζ is split
   by ζ `split_g` + (1 − ζ) `split_p`. *Envelope* always means that of the oscillation power.
@@ -177,8 +187,8 @@ keeps its own frequency, power and width around them.
   window and for high-pass filtered light curves), with less testing behind them.
 - The power spectrum of a four-year short-cadence light curve needs about 3 GB of memory.
 - Giants and dwarfs need separate inlists: `background.preset` holds for a whole run.
-- Versions of astropy compute slightly different power spectra (0.06% in the median between 6.1 and 8.0). In a red giant this moved Δν by
-  0.3 of its error. `run_info.json` records the versions of a run.
+- astropy before 8.0 (the only choice on Python 3.10) approximates the power spectrum: the error of a bin is 0.65% of the median power (rms), up to 8%.
+  In a red giant this moved Δν by 0.3 of its error. From 8.0 on the spectrum is exact. `run_info.json` records the versions of a run.
 - On a Mac with NumPy 2.2 (the last one for Python 3.10) the fits can print `RuntimeWarning: ... encountered in matmul`. The results are the same
   as without the warnings. A newer Python and NumPy do not print them.
 - Clump stars are harder than red-giant-branch stars: ΔΠ1 can land on an alias with one mixed mode more or
@@ -187,23 +197,34 @@ keeps its own frequency, power and width around them.
 
 ## Map of the code
 
-Each folder has a README with a map of its files.
+Every stage has a folder with its name. In it are `stage.py`, with the function `run(cfg, folder, targets)` that the pipeline calls, `figures.py` with
+its figures, and the files of its method. A README in each folder maps them.
 
 | where | what |
 |---|---|
-| [`data/`](data/README.md) | light curves, power spectra, instrumental lines |
-| [`envelope/`](envelope/README.md) | global parameters: νmax, background, Δν, evolutionary state |
-| [`peakbag/`](peakbag/README.md) | the mode fit, Levels 0 to 3, with the search for starts in [`peakbag/vision/`](peakbag/vision/README.md) |
+| [`lightcurves/`](lightcurves/README.md) | light curves, power spectra, instrumental lines |
+| [`background/`](background/README.md) | background, νmax, S/B |
+| [`collapse/`](collapse/README.md) | Δν and visibilities from the folded spectrum |
+| [`evolution/`](evolution/README.md) | branch or clump |
+| [`explore/`](explore/README.md) | the mode fit, Level 0: starts |
+| [`peakbag/`](peakbag/README.md) | Level 1: full fits, the choice between models |
+| [`extensions/`](extensions/README.md) | Level 2: further effects |
+| [`sampling/`](sampling/README.md) | Level 3: the posterior |
+| [`modes/`](modes/README.md) | what these four share: the model of the spectrum, its fit, the evidence of a mode |
 | [`pipeline/`](pipeline/README.md) | a run: stages, batches, checkpoints, `resume`, `summary.csv` |
 | `config.py`, `defaults.toml` | the settings: types, defaults, reading and writing inlists. The list of all of them, written by `soloist init --full` |
 | `folder.py` | the names of all files and tables of a run, and how a stage reads and writes them |
 | `batch.py` | runs a function on many stars in worker processes |
 | `sheet.py` | the layout, fonts, colours and echelle that all figures share. What a stage draws is in the `figures.py` of its folder |
+| `compiled.py`, `kernels.f90` | the inner loops of the mode fit in Fortran, for installations with a compiler |
+| `scaling.py` | the usual Δν and ε of a star |
+| `likelihood.py` | the optimizer of `background` and `collapse` |
+| `star.py` | `fit_star`: Levels 0 to 2 for one spectrum |
 | `simulate.py` | simulated spectra with known modes |
 | [`guide/`](guide/inlist.md) | the pages listed under [the guide](#the-guide) |
 | `cli.py`, `__main__.py` | the command `soloist` |
 
-Dependencies point one way: `data`, then `envelope`, then `peakbag`. `pipeline` runs them. A stage is a function `run(cfg, folder, targets)`: the settings, the
+A stage uses the stages before it, never one after it, and `pipeline` runs them all. `run(cfg, folder, targets)` takes the settings, the
 files of the run and the starting values of its stars. It runs in a process of its own, with its messages in `run.log`. The fits themselves (`fit_background`,
 `fit_ridges`, `fit_star` ...) take arrays and know no files.
 
@@ -211,11 +232,12 @@ The docstring of a module describes its model, its outputs, its flags and how it
 
 | if you want | read the docstring of |
 |---|---|
-| light curves, their sources and cache | `soloist.data.lightcurves` |
-| the background model, its priors and flags | `soloist.envelope.background` |
-| Δν, ε and the collapsed echelle | `soloist.envelope.collapse` |
-| the mode fit: its modules and its numbers | `soloist.peakbag` |
-| the starting patterns | `soloist.peakbag.vision` |
-| Level 2: magnetic shifts, glitches and misalignment | `soloist.peakbag.extensions` |
-| Level 3: the posterior, its flags and files | `soloist.peakbag.sampling` |
+| light curves, their sources and cache | `soloist.lightcurves.curves` |
+| the background model, its priors and flags | `soloist.background.fit`, `soloist.background.stage` |
+| Δν, ε and the collapsed echelle | `soloist.collapse.ridges`, `soloist.collapse.stage` |
+| the model of the modes | `soloist.modes` |
+| the mode fit: its numbers and its limits | `soloist.peakbag` |
+| the starting patterns | `soloist.explore` |
+| Level 2: magnetic shifts, glitches and misalignment | `soloist.extensions` |
+| Level 3: the posterior, its flags and files | `soloist.sampling` |
 | the files of a run and what a stage gets | `soloist.folder` |

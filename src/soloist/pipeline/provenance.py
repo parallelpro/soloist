@@ -10,14 +10,14 @@ record depends on its inputs, a change in an early stage shows in all later ones
 Safe replacement. While `publication` is active, the old files are kept in a backup, and a journal lists them. If the process
 dies, `recover` puts them back at the start of the next run.
 """
-from contextlib import contextmanager
-from dataclasses import asdict
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import tempfile
+from contextlib import contextmanager
+from dataclasses import asdict
+from pathlib import Path
 
 from ..config import after_fit, surface_rotation
 from ..folder import TABLE, Folder
@@ -106,8 +106,8 @@ def cache_state(cfg, star):
     """Hash of the stored light curves of a star, to notice when they were refreshed. None for local light curves."""
     if cfg.lightcurves.input_dir:
         return None
-    from ..data.mast import parse_target
-    from ..data.store import store_path
+    from ..lightcurves.mast import parse_target
+    from ..lightcurves.store import store_path
     opt = cfg.lightcurves
     mission, ident = parse_target(star)
     store = store_path(mission, ident, None if opt.cadence == "auto" else opt.cadence, opt.pipelines)
@@ -118,9 +118,9 @@ def external(cfg, stage, star):
     """The files that a stage reads for a star and that no record of an earlier stage covers."""
     folder, package, files = Folder.of(cfg), Path(__file__).resolve().parents[1], []
     if stage == "explore":
-        files.append(package / "peakbag/vision/models.npz")
+        files.append(package / "explore/models.npz")
     if stage == "evolution":
-        files.append(package / "envelope/evolution.npz")
+        files.append(package / "evolution/evolution.npz")
         if cfg.evolution.model == "tess" or cfg.evolution.model == "auto" and star.startswith("TIC"):
             files.append(folder.spectrum(star))
             files.extend(f for f in [folder.lightcurve(star)] if f.is_file())
@@ -140,7 +140,7 @@ def external(cfg, stage, star):
 
 def parameters(stage, row):
     """The starting values of the target table that a stage uses."""
-    keys = {"background": ["numax_start"], "collapse": ["dnu_start", "teff", "dnu_range"]}
+    keys = {"background": ["numax_start"], "collapse": ["dnu_start", "teff", "dnu_scan_range"]}
     return {k: row[k] for k in keys.get(stage, [])}
 
 

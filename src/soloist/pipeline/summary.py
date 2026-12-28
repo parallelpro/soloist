@@ -4,8 +4,8 @@ Workflow: the last step of a run. driver.py calls it after the stages. The table
 every time, with a row for every star that has a background fit.
 
 Where the columns come from. νmax is from the background, amplitude and dipole visibility from the collapsed echelle, the rest
-from the mode fit. Δν and ε are measured twice: dnu and eps by the mode fit, dnu_collapse and eps_collapse by the collapsed
-echelle. final_* are from the fit with all detected effects (stage extensions). *_sampling are medians of the posterior (stage
+from the mode fit. Δν and ε are measured twice: dnu and eps by the mode fit, at νmax, dnu_collapse and eps_collapse by the
+collapsed echelle. final_* are from the fit with all detected effects (stage extensions). *_sampling are medians of the posterior (stage
 sampling), *_p16_sampling and *_p84_sampling its 68% interval. ΔΠ1 and its error are empty if another period spacing fits as
 well (dpi_gap below 3): then it is not measured.
 
@@ -24,7 +24,7 @@ judges the mode fit, and quality_reason lists the reasons:
               weak_ridge         at most one detected l = 0 mode, or at most three with l = 0 and 2 together
     doubtful  ridge, spacing     see check
               few_radial_modes   at most three l = 0 modes detected
-              far_from_numax     Δν is more than 15% above or 25% below what νmax suggests
+              far_from_numax     Δν is more than 25% from what νmax suggests
               dnu_differs        Δν is more than 3% from that of the collapsed echelle
               odd_epsilon        a giant whose ε is more than 0.2 from the usual one at its Δν
               collapse_edge      Δν of the collapsed echelle is at the edge of its range
@@ -41,14 +41,13 @@ import numpy as np
 import pandas as pd
 
 from ..config import Sampling
-from ..envelope.locate import dnu_scaling
 from ..folder import TABLE
-from ..peakbag.competition import MIN_GAP
-from ..peakbag.regimes import CLUMP, DEGREES, DNU_CLUMP, DNU_DENSE
-from ..peakbag.vision.echelle import usual_eps
+from ..modes.fit.competition import MIN_GAP
+from ..modes.model.regimes import CLUMP, DEGREES, DNU_CLUMP, DNU_DENSE
+from ..scaling import dnu_scaling, usual_eps
 
 RIDGE = 0.1  # largest distance of the two radial ridges, in Δν
-FAR = -0.25, 0.15  # normal range of Δν around the scaling with νmax
+FAR = 0.25  # largest usual distance of Δν from the scaling with νmax
 DIFFERENT = 0.03  # largest relative distance of the two Δν
 ODD = 0.2  # largest departure of ε from its usual value in giants
 FEW_RADIAL = 3  # most detected radial modes that leave the large separation open
@@ -61,9 +60,9 @@ GLOBAL = {
 }
 MODES = {
     "peakbag": {k: k for k in ("best_model", *DEGREES, "dnu", "e_dnu", "eps", "e_eps", "dpi", "e_dpi", "q", "e_q", "split_g", "e_split_g",
-                               "split_p", "e_split_p", "incl", "e_incl", "n_detected", "n_l0_det", "weak_ridge", "gap_l1", "dpi_gap",
+                               "split_p", "e_split_p", "incl", "e_incl", "n_detected", "n_l0_det", "weak_ridge", "gap_l1", "dpi_gap", "split_gap",
                                "selection_status")} | {"flag": "peakbag_flag"},
-    "extensions": {f"final_{k}": f"final_{k}" for k in ("effects", "dnu", "dpi", "e_dpi", "q", "e_q", "split_g", "e_split_g",
+    "extensions": {f"final_{k}": f"final_{k}" for k in ("effects", "dnu", "e_dnu", "eps", "e_eps", "dpi", "e_dpi", "q", "e_q", "split_g", "e_split_g",
                                                         "split_p", "e_split_p", "incl", "e_incl", "n_detected")},
     "sampling": {f"{k}{q}": f"{k}{q}_sampling" for k in Sampling.corner for q in ("", "_p16", "_p84")} | {"flag": "sampling_flag"},
 }
@@ -90,7 +89,7 @@ def verdict(t):
     doubtful |= {k: status == k for k in ("inconclusive", "incomplete")}
     doubtful["few_radial_modes"] = of("n_l0_det") <= FEW_RADIAL
     off = of("dnu") / dnu_scaling(of("numax")) - 1
-    doubtful["far_from_numax"] = (off < FAR[0]) | (off > FAR[1])
+    doubtful["far_from_numax"] = abs(off) > FAR
     doubtful["dnu_differs"] = abs(of("dnu") / of("dnu_collapse") - 1) > DIFFERENT
     doubtful["odd_epsilon"] = dense & (abs((of("eps") - usual_eps(of("dnu")) + 0.5) % 1 - 0.5) > ODD)
     doubtful["collapse_edge"] = of("collapse_flag", "").astype(str).str.contains("dnu_edge")

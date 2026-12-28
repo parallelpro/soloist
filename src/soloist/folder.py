@@ -23,9 +23,9 @@ A stage writes its data to the folder <stage>, with one table <stage>_fits.csv, 
     extensions    yes     modes, components, covariance, models
     sampling      yes     parameters, modes, samples, mode_samples
 """
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
-import re
 
 import numpy as np
 import pandas as pd
@@ -81,7 +81,7 @@ class Target:
     numax_start: float = np.nan  # μHz
     dnu_start: float = np.nan  # μHz
     teff: float = np.nan  # K
-    dnu_range: float = np.nan  # half-width of the search around dnu_start, as a fraction
+    dnu_scan_range: float = np.nan  # half-width of the scan around dnu_start, as a fraction
 
 
 @dataclass(frozen=True)

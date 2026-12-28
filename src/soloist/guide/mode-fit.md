@@ -3,7 +3,7 @@
 It needs the S/B spectrum and νmax. A value of Δν is not needed.
 
 1. **Types of modes.** Δν decides whether the dipoles and quadrupoles can be acoustic, blended or mixed, and so which models apply ([types of modes](#types-of-modes)).
-2. **Level 0** finds the radial ridge in the folded image (`soloist.peakbag.vision`) and supplies starts for the dipoles: combs of
+2. **Level 0** finds the radial ridge in the folded image (`soloist.explore`) and supplies starts for the dipoles: combs of
    rotationally split mixed modes in giants, the position of every gravity mode in subgiants, nothing for acoustic stars.
    No peaks are detected and no modes are labelled at this level.
 3. **Short fits** compare the starts by the first steps of the fit itself. A start that trails the acoustic model or
@@ -88,6 +88,11 @@ another one with the status `incomplete`.
 A mixed type gives a period spacing for every star, also where nothing shows one. `dpi_gap` is the lead in score over the best fit with another spacing. Below 3 the spacing
 is not measured, and `dpi` stays empty in `summary.csv`.
 
+**The core splitting** can be mistaken in a fit that looks good. The fit takes an outer peak of each triplet for the central one, and ends at twice the true splitting with small errors, or it takes two
+of the three peaks for all. So the splittings are scanned after the short fit of a branch giant, in steps of at most 0.05 μHz. After the full fits, for branch giants and subgiants, the leading model starts
+again from half its splitting and with the central peak moved to either side, five starts in all. Each gets a short fit, and the best a full fit if it comes close. In 110 simulated branch giants with
+νmax 180–280 μHz the splitting is within 20% of the truth in 107, without the two searches in 89. `split_gap` is the lead in score over the best fit with another splitting. It is empty if none came close.
+
 **Mixed quadrupoles** follow from the dipoles: ΔΠ₂ = ΔΠ₁/√3, a coupling of about 0.08 of that of the dipoles, a splitting of the gravity modes 5/3 as large, and a phase that stellar models
 put 0.14 below that of the dipoles. The coupling and the phase are fitted, with priors around these values. Mixed quadrupoles need mixed dipoles, and are tried where these win. A scan of the phase and the coupling places
 them on the light of the spectrum and starts three full fits. Of 14 subgiants with Δν 28–40 μHz the seven with narrow lines gain 23 to 500 in score and the seven with broad ones nothing. With a phase that is wrong by half an order or more
@@ -145,6 +150,7 @@ Every fit has a name, the column `best_model` for the adopted one. It says where
 | `comb0`, `image1`, `split0` | mixed dipoles of a giant: a period spacing from the search for combs, from the image of the stretched spectrum, or one of these with another core splitting |
 | `ridge0_single`, `ridge0_series0`, `ridge0_shifted1` | a subgiant or dwarf on the best radial ridge: single dipoles, gravity modes in a regular series, or shifted from one |
 | `ridge1_...` | the same on the second best ridge |
+| `comb0_half`, `comb0_half_up`, `comb0_up` ... | an earlier fit started again from another core splitting: half of it, with the central peak moved up or down by half the splitting, or moved by a whole one |
 | `comb0-l3-blended`, `ridge0_series0-l2-mixed-a` | an earlier fit with another type for one degree. Mixed quadrupoles have up to three starts, a to c |
 
 The model itself is in the columns `l0` to `l3`, the type of each degree.
@@ -163,6 +169,16 @@ radial ridge, Δν and the degrees of all modes are then a guess.
 
 A star whose spectrum does not allow a fit (oscillations outside the observed range, no ridge) keeps its row with the
 flag `not_fitted` and the `reason`, and the batch goes on.
+
+## Δν and ε
+
+The radial ridge is curved, so its slope and phase depend on where they are read. The tables give them at νmax:
+
+ν(n) = νmax + Δν (n − n_max) + c (n − n_max)², with n_max = νmax/Δν − ε
+
+`dnu` is Δν, `eps` is ε and `curvature` is c in μHz. n_max is no whole number: with the radial mode nearest νmax as reference, the same ridge would
+get another ε each time that mode changes, by 0.1 in a giant, and ε against νmax would show stripes. `d01` is taken at νmax as well. The starts of
+Level 0 and the fit itself refer to that nearest mode, which changes none of the frequencies.
 
 ## Detected modes
 

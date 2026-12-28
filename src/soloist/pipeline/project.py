@@ -3,9 +3,9 @@
 Workflow: the first step of a run. driver.py calls `resolve` for the settings and `plan` for the stages and stars. The
 command `soloist check` stops after this step.
 """
-from dataclasses import replace
 import csv
 import math
+from dataclasses import replace
 from pathlib import Path
 
 from ..config import after_fit, load, surface_rotation
@@ -43,9 +43,9 @@ def targets(cfg):
         name = next((k for k in ("star", "KIC", "TIC") if k in columns), None)
         if not name:
             raise ValueError(f"the target table needs a column star, KIC or TIC. It has {', '.join(columns) or 'none'}")
-        for old in ("numax", "dnu"):
-            if old in columns and f"{old}_start" not in columns:
-                raise ValueError(f"the column {old} of the target table is now called {old}_start")
+        for old, new in (("numax", "numax_start"), ("dnu", "dnu_start"), ("dnu_range", "dnu_scan_range")):
+            if old in columns and new not in columns:
+                raise ValueError(f"the column {old} of the target table is now called {new}")
         rows = {}
         for row in reader:
             ident = (row[name] or "").strip()
@@ -54,8 +54,7 @@ def targets(cfg):
                 raise ValueError(f"duplicate target {star}")
             if cadence != "auto" and cadence.startswith("fast") != star.startswith("TIC"):
                 raise ValueError(f"{star} conflicts with cadence {cadence}")
-            rows[star] = dict(star=star, **{key: _start(star, key, row.get(key)) for key in ("numax_start", "dnu_start", "teff", "dnu_range")})
-            rows[star]["dnu_range"] = rows[star]["dnu_range"] or cfg.collapse.dnu_range
+            rows[star] = dict(star=star, **{key: _start(star, key, row.get(key)) for key in ("numax_start", "dnu_start", "teff", "dnu_scan_range")})
     if not rows:
         raise ValueError(f"no targets in {path}")
     return rows
@@ -66,7 +65,7 @@ def _start(star, key, text):
     text = (text or "").strip()
     if not text or text.lower() == "nan":
         return ""
-    limit, expected = (1, "a fraction below one") if key == "dnu_range" else (math.inf, "a positive number")
+    limit, expected = (1, "a fraction below one") if key == "dnu_scan_range" else (math.inf, "a positive number")
     try:
         good = 0 < float(text) < limit
     except ValueError:

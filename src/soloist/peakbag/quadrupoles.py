@@ -10,8 +10,8 @@ phases and couplings, and lets every quadrupole look for power within its own sc
 
 import numpy as np
 
-from .marginal import Multiplet
-from .priors import PHASE_WIDTH, RATIO_WIDTH
+from ..modes.fit.marginal import Multiplet
+from ..modes.model.priors import PHASE_WIDTH, RATIO_WIDTH
 
 PHASES = np.arange(-0.14, 0.141, 0.02)  # around the phase of stellar models, in orders
 RATIOS = -np.log(2), 0.0, np.log(2)  # around their coupling, in ln
@@ -45,7 +45,7 @@ def _place(model, x, quadrupoles):
     (f, power, width), aux, _ = model.state(x, True)
     power, width = np.exp(power), np.exp(width)
     lines = 2 / np.pi * power / (width + model.res)
-    mu = np.exp(model.B @ x[model.bg])
+    mu = model.background(x)
     for c in np.flatnonzero(model.l[model.i] != 2):
         mu = mu + lines[c] / (1 + ((model.freq - f[c]) * 2 / (width[c] + model.res)) ** 2)
     total, best = 0.0, np.zeros(len(quadrupoles))

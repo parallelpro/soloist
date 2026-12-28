@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-lc = ["astropy", "requests"]          # soloist.data.lightcurves
+lc = ["astropy", "requests"]          # soloist.lightcurves
 
 [project.urls]
 Repository = "https://github.com/parallelpro/soloist"
@@ -30,3 +30,5 @@ packages = ["src/soloist"]
 
 [project.scripts]
 soloist = "soloist.cli:main"
+
+[tool.hatch.build.targets.wheel.hooks.custom]   # hatch_build.py: SOLOIST_FORTRAN=1 compiles the inner loops

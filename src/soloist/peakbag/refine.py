@@ -1,23 +1,24 @@
 """Level 1: the full fits of a star, and the choice between them.
 
-Workflow: the stage peakbag, after explore. It takes the starts that explore.py kept and fits them with a free frequency,
+Workflow: the stage peakbag, after explore. It takes the starts that explore kept and fits them with a free frequency,
 power and width for every mode. Then it fits the other combinations of types of modes, each from the closest earlier fit.
-competition.py chooses. The result, a FitResult, goes to the tables, to extensions/ and to sampling/.
+competition.py chooses. The result, a FitResult, goes to the tables, to extensions and to sampling.
 """
 
 from time import perf_counter
 
 import numpy as np
 
-from . import competition, marginal, quadrupoles, restarts
-from .competition import kinds
-from .confidence import Cuts
-from .explore import HOPE, compare_combs
-from .fitting import ERRORS, allowed, build, candidate, carry, check, first_model, initial, window
-from .inference import optimize
-from .regimes import Unfit
-from .results import FitResult, physical_summary
-from .vision.starts import second_ridge
+from ..explore.explore import HOPE, compare_combs
+from ..explore.starts import second_ridge
+from ..modes.evidence.confidence import Cuts
+from ..modes.fit import competition, marginal, splitting
+from ..modes.fit.competition import kinds
+from ..modes.fit.fitting import ERRORS, allowed, build, candidate, carry, check, first_model, initial, window
+from ..modes.fit.inference import optimize
+from ..modes.model.regimes import CLUMP, Unfit
+from ..modes.results import FitResult, physical_values
+from . import quadrupoles, restarts
 
 BEHIND = 200.0  # score by which a fit is out of the running
 LOST = 0.0  # the same for dense dipoles, whose modes are not moved afterwards
@@ -38,8 +39,9 @@ def refine_star(spectrum, exploration, *, cuts=Cuts(), margins=competition.Margi
     both for the amplitudes in ppm. cuts say which modes count as detected, margins how much mixed modes, and degrees that can be
     off, must gain.
 
-    A giant whose best fit has few detected modes is also fitted on the second radial ridge of Level 0, and the score decides. The
-    other combinations of types that the star allows come last.
+    A giant whose best fit has few detected modes is also fitted on the second radial ridge of Level 0, and the score decides. Then
+    come the other combinations of types that the star allows. Last, the leading model is fitted again from other core splittings if
+    its dipoles are mixed.
     """
     ctx = exploration.handoff
     bins, keep, signature = window(spectrum, ctx["numax"], ctx["half_width"])
@@ -56,6 +58,7 @@ def refine_star(spectrum, exploration, *, cuts=Cuts(), margins=competition.Margi
     else:
         fits.few_gravity_modes()
     fits.combinations()
+    fits.other_splittings()
     if not fits.converged:
         raise Unfit("no converged detailed fits: " + str([(r["name"], r["error"]) for r in fits.records]))
     if len(fits.converged) > ranked:
@@ -64,7 +67,7 @@ def refine_star(spectrum, exploration, *, cuts=Cuts(), margins=competition.Margi
     first = exploration.trials.iloc[0]
     for name, fit in fits.converged.items():
         fit.row.update(
-            **{k: table[k].iloc[0] for k in ("dpi_gap", "gap_l0", "gap_l1", "gap_l2", "gap_l3")},
+            **{k: table[k].iloc[0] for k in ("dpi_gap", "split_gap", "gap_l0", "gap_l1", "gap_l2", "gap_l3")},
             ambiguous=bool(table.ambiguous.iloc[0]),
             regime=ctx["level0"]["regime"],
             n_starts=len(table),
@@ -112,7 +115,7 @@ class Fits:
                 # With many starts, only the adopted fit gets the costly evidence of every mode.
                 result = candidate(model, fit, self.cuts, evidence=False)
                 record.update(result.diagnostics, score=marginal.score(model, fit))
-                record.update({k: result.row.get(k) for k in ("dnu", "eps", "dpi", "q", "q2", "eps_g", "g_model")})
+                record.update({k: result.row.get(k) for k in ("dnu", "eps", "dpi", "q", "q2", "eps_g", "g_model", "split_g")})
                 self.converged[job["name"]] = result
             else:
                 record["error"] = "unconverged"
@@ -172,29 +175,51 @@ class Fits:
             if not job["mixed"]:
                 self.attempt(job)
         acoustic = max((r["laplace"] for r in self.records if r["converged"] and self.alone), default=-np.inf)
-        begun = sorted((self._begin(job) for job in jobs if job["mixed"]), key=lambda b: -b[0]["score"])
-        best = begun[0][0]["score"] if begun else -np.inf
-        for i, (record, job, state) in enumerate(begun):
-            if state and best > acoustic and i < FINAL and record["score"] > best - NEAR:
-                self.attempt(job, *state)["seconds"] += record["seconds"]
-            else:
-                record["error"] = record["error"] or competition.TRAILING
-                self.records.append(record)
+        begun = [self._begin(job) for job in jobs if job["mixed"]]
+        best = max((record["score"] for record, _, _ in begun), default=-np.inf)
+        self._finish(begun, best - NEAR if best > acoustic else np.inf, FINAL)
 
-    def _begin(self, job):
-        """The short fit of a start: its record, the start, and the model and position to go on from (None if it failed)."""
+    def _begin(self, job, model=None, x=None):
+        """A short fit, from the same starts as `attempt`: its record, the start, and the model and position to go on from (None if it failed)."""
         t, state = perf_counter(), None
-        spec = first_model(self.ctx, job["mixed"])
+        spec = model.spec if model else first_model(self.ctx, job["mixed"])
         record = self._record(job, spec)
         try:
-            model = build(self.bins, self.ctx, job["seed"], spec)
-            fit = optimize(model, initial=initial(model, job["seed"]), iterations=LAP)
+            if model is None:
+                model = build(self.bins, self.ctx, job["seed"], spec)
+                x = initial(model, job["seed"])
+            fit = optimize(model, initial=x, iterations=LAP)
             record["score"] = fit["score"]
             state = model, fit["x"]
         except ERRORS as exc:
             record["error"] = str(exc)
         record["seconds"] = perf_counter() - t
         return record, job, state
+
+    def _finish(self, begun, floor, most):
+        """Full fits of the best short fits, at most so many, if their score is above floor. The others are recorded as they are."""
+        for i, (record, job, state) in enumerate(sorted(begun, key=lambda b: -b[0]["score"])):
+            if state and i < most and record["score"] > floor:
+                self.attempt(job, *state)["seconds"] += record["seconds"]
+            else:
+                record["error"] = record["error"] or competition.TRAILING
+                self.records.append(record)
+
+    def other_splittings(self):
+        """Fit the leading model again from the solutions that its splitting can be mistaken for.
+
+        All of them get a short fit, and the best one a full fit if it is not far behind. Clump stars are left out: they rotate too
+        slowly for this mistake.
+        """
+        best = max((r for r in self.records if r["converged"]), key=lambda r: r["score"], default=None)
+        if best is None or best["l1"] != "mixed" or best["dpi"] > CLUMP[0]:
+            return
+        old, found = self.converged[best["name"]].solver
+        begun = [
+            self._begin({"name": f"{best['name']}_{name}", "seed": old.seed}, build(self.bins, self.ctx, old.seed, old.spec), x)
+            for name, x in splitting.mistaken(old, found["x"]).items()
+        ]
+        self._finish(begun, best["laplace"] - NEAR, 1)
 
     def combinations(self):
         """Fit the models that differ from the first ones in the types of some degrees.
@@ -263,7 +288,7 @@ def _place(record):
 
 def recentred(bins, ctx, model, fit):
     """The same model on a new chart around the fitted pattern, and the position of the fit in it."""
-    row, _ = physical_summary(model, fit)
+    row = physical_values(model, fit["x"], central=True)
     seed = {k: float(row[k]) for k in _KEYS if k in row and np.isfinite(row[k])}
     seed["curvature"] = 2 * row["curvature"] / row["dnu"]
     if not model.relation.any_mixed:

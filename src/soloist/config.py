@@ -6,10 +6,11 @@ own section of it. There is one dataclass per section of the inlist.
 defaults.toml is a printed copy of these settings for people to read (the output of `soloist init --full`). The code
 does not read it.
 """
-from dataclasses import asdict, dataclass, field, fields, is_dataclass, replace
 import json
 import math
+from dataclasses import asdict, dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
@@ -99,14 +100,23 @@ class Background:
 
 
 @dataclass(frozen=True)
+class DnuScanRange:
+    """Range of Δν that is scanned, as a fraction on both sides of the starting value. It depends on where that value comes from
+    (start_from in collapse_fits.csv)."""
+    scaling: float = option(0.25, "Around 0.263 νmax^0.772, for a star without another value. Below 0.25 clump stars are cut off.", positive=True)
+    targets: float = option(0.05, "Around dnu_start of the target table. A column dnu_scan_range there sets it star by star.", positive=True)
+    locate: float = option(0.04, "Around the value found with background.numax_start = \"locate\".", positive=True)
+
+
+@dataclass(frozen=True)
 class Collapse:
     """[collapse]: Δν and the ridges from the folded spectrum."""
     preset: str = option("auto", "Acoustic ridge priors.", choices=("auto", "giant", "dwarf"))
     n_dnu: float = option(4., "Half-window in radial orders.", positive=True)
-    dnu_range: float = option(0.05, "Fractional search width around dnu_start of the target table, unless given there as dnu_range.", positive=True)
     eps_sigma: float = option(0.1, "Giant ε prior width.", positive=True)
     use_l1: bool = option(True, "Include dipole power in the acoustic fit.")
     save_plots: bool = plots()
+    dnu_scan_range: DnuScanRange = DnuScanRange()
 
 
 @dataclass(frozen=True)
@@ -452,7 +462,7 @@ RETIRED = {  # settings of earlier versions, all of a section without a list
     "extensions": "phase seed n_sim",
 }
 
-RENAMED = {"pmodes": "collapse", "acoustic_resonance": "blended"}
+RENAMED = {"pmodes": "collapse", "acoustic_resonance": "blended", "dnu_range": "dnu_scan_range"}
 
 MOVED = {  # settings of [extensions] that are now in the section of an effect
     "magnetic": "[extensions.magnetic_splitting] with enabled = true",
@@ -499,7 +509,7 @@ def _fill(name, obj, values):
             raise ValueError(f"unknown option {name}.{key}. [{name}] has {', '.join(schema)}")
         if is_dataclass(old := getattr(obj, key)):
             if not isinstance(value, dict):
-                raise ValueError(f"{name}.{key} is now a section of its own, [{name}.{key}] with enabled = true")
+                raise ValueError(f"{name}.{key} is a section of its own, [{name}.{key}] with {', '.join(f.name for f in fields(old))}")
             new = _fill(f"{name}.{key}", old, value)
         else:
             new = _value(f"{name}.{key}", schema[key], value)
@@ -544,8 +554,8 @@ def load(path="inlist.toml", overrides=()):
     lc, pb = cfg.lightcurves, cfg.peakbag
     if not cfg.project.targets.strip() or not cfg.project.output_dir.strip():
         raise ValueError("project.targets and output_dir must be nonempty")
-    for name, width in (("collapse.dnu_range", cfg.collapse.dnu_range),
-                        ("background.numax_range", cfg.background.numax_range)):
+    for name, width in (("background.numax_range", cfg.background.numax_range),
+                        *((f"collapse.dnu_scan_range.{source}", width) for source, width in asdict(cfg.collapse.dnu_scan_range).items())):
         if width >= 1:
             raise ValueError(f"{name} must be less than one")
     glitch, core = cfg.extensions.acoustic_glitch, cfg.extensions.buoyancy_glitch

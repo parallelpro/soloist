@@ -9,14 +9,15 @@ by one, with no laws that tie them together.
   2.2 s against 12 s per star and process. In the dense dipole forest a third of the matches could be by chance.
 * 120 random Kepler giants with reliable period spacings from the two-step fit, none used in development: ΔΠ₁ agrees
   within 2% for 113. For 52 TESS giants 45 agree.
-* The starting patterns of these 272 giants and of the 99 stars below were in the training set of `soloist.peakbag.vision`. With forests
+* The starting patterns of these 272 giants and of the 99 stars below were in the training set of `soloist.explore`. With forests
   trained without the star that is fitted, the 99 stars lose 4 of the 1,620 and 5 of the 957 modes below.
 * 1,000 random Kepler giants outside all samples used in development: 55% are `good`, and of the 511 `good` ones in Yu et al. (2018) 0.6% have a Δν more than 3% off. ΔΠ₁ agrees
   within 2% with all 54 published values on the branch and 80% of 77 in the clump. No spacing contradicts the evolutionary state.
-* 24,206 Kepler giants, fitted with split quadrupoles in all of them and not with the present default, without the 1,295 in that training set: Δν agrees with Yu et al. (2018) within 3% for 94.7% of 14,844.
-  Where the fit has a ΔΠ₁, it agrees within 2% with 99.3% of 2,272 values of Li et al. (2024, branch), 81% of 1,166 of Mosser et
-  al. (2024, clump) and 83% of 4,782 of Vrard et al. (2016). The fit has no
-  ΔΠ₁ for another 17, 181 and 660 of their stars. The spacing contradicts the evolutionary state in 0.5% of 5,931 stars.
+* 24,206 Kepler giants, with the extension `buoyancy_glitch`: Δν agrees with Yu et al. (2018) within 3% for 94.9% of 16,085, and for 98.7% of the 11,972 `good` ones.
+  Where the fit has a ΔΠ₁, it agrees within 2% with 99.3% of 2,480 values of Li et al. (2024, branch), 83% of 1,292 of Mosser et
+  al. (2024, clump) and 84% of 5,380 of Vrard et al. (2016). The fit has no
+  ΔΠ₁ for another 14, 209 and 729 of their stars. The spacing contradicts the evolutionary state in 1.1% of 6,429 stars.
+  Core splittings on the branch are within 20% of those of Li et al. (2024) in 98% of 1,328 stars. In the clump the published errors are too large for a test.
 * 1,000 random TESS giants from the continuous viewing zones: 51% of the fits are `good` at νmax 35–60 μHz, 22% at 10–35 μHz and 1% below. All 140 `good` fits with a
   `good` collapsed echelle have its Δν within 3%. There is no catalogue to test the period spacings of these stars. Where the classifier of the state had the same Δν, the spacing contradicts the state in 4 of 144: clump
   stars at νmax 35–40 μHz that are given the spacing of a branch star with a core splitting above 0.3 μHz.
