@@ -146,6 +146,7 @@ A whole run is `soloist.pipeline.run("inlist.toml")`. There is no stable API yet
 | [Quality](guide/quality.md) | two values of Δν, the evolutionary state, what `good` means and how often it is right |
 | [Validation and known limits](guide/validation.md) | comparisons with published values, simulations, and what does not work |
 | [Files and figures](guide/files.md) | everything that a run writes |
+| [Manual](https://github.com/parallelpro/soloist/blob/main/docs/soloist.pdf) (PDF, 32 pages) | the method of every stage with its equations, all flags and columns, tests and open problems |
 
 ## The stages of a run
 
